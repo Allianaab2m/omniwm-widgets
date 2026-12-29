@@ -34,6 +34,8 @@ local QUEUE_LIMIT = 5
 -- 曲送りを続けたときに途中の曲を出さず，ジャケットが新しい曲のものに替わるのも待つ
 local TRACK_SETTLE_SECONDS = 0.6
 local RECENT_TRACKS = 20
+-- 音楽プレーヤーの曲は，アルバム名が無くても（アップロードした曲など）曲とみなす
+local PLAYERS = { ["com.apple.music"] = true, ["com.spotify.client"] = true }
 local serial = 0
 
 local function cancel(state)
@@ -142,12 +144,13 @@ local function showTrack(state, track, seconds)
     end
 end
 
--- 曲が替わったら出す。アルバム名の無いもの（ブラウザの動画など）は曲とみなさない
+-- 曲が替わったら出す。ほかのアプリでは，アルバム名の無いもの（ブラウザの動画など）を曲とみなさない
 local function watchTrack(ctx, seconds)
     local state = ctx.state
     local function media(field) return ctx.select("media", field) end
     local title, album, bundle = plain(media("title")), plain(media("album")), media("bundle")
-    local ready = media("playing") == true and title ~= "" and album ~= "" and type(bundle) == "string"
+    local ready = media("playing") == true and title ~= "" and type(bundle) == "string"
+        and (album ~= "" or PLAYERS[string.lower(bundle)] == true)
     if not ready then
         state.track = state.track or ""
         return
