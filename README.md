@@ -45,7 +45,19 @@
 
 ## 使い方
 
-`widgets/*` と `lib/*` を `~/.config/omniwm/shell/` の同じ場所へリンクし，`shell.luau` の `trailing` に名前を足す．
+この repo を `~/.config/omniwm/shell/.omniwm-widgets` に clone し，`widgets/*` と `lib/*` を `shell/` の同じ場所へリンクして，`shell.luau` の `trailing` に名前を足す．
+
+```sh
+cd ~/.config/omniwm/shell
+git clone https://github.com/Allianaab2m/omniwm-widgets .omniwm-widgets
+mkdir -p widgets lib
+for name in .omniwm-widgets/widgets/* .omniwm-widgets/lib/*.luau; do
+  ln -s "../$name" "${name#.omniwm-widgets/}"
+done
+```
+
+clone を `shell/` の外に置いてリンクすると，OmniWM の監視の上限を超えて，毎秒すべてを見直すようになる（重くなる）．
+
 `notification-island` は `island.root` に指定する．`provider.pl` を持つものは，初めて動くときと中身が変わったときに OmniWM の許可が要る．
 
 `lib/look` と `lib/calendar` は OmniWM 付属のものを使う．`look.compact` と `look.stacked` があれば狭い画面で二段に組み，無ければ 1 段で出す．
