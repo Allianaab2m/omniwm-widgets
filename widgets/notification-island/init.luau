@@ -22,6 +22,10 @@ local LAYERS = {
 }
 -- style が side のとき。ノッチの無い画面では，この高さと中央の間を使う
 local SIDE_HEIGHT, SIDE_GAP = 32, 24
+-- 収まらない文字は，少し止めてから端まで流し，また少し止める。流す速さ（pt/秒）と，長すぎるときの上限（秒）
+local SLIDE_WAIT, SLIDE_SPEED, SLIDE_LIMIT = 1.0, 40, 8
+-- 1 回の動きは 2 秒あまりで打ち切られるので，長く流すときはこの長さ（秒）以下に分けてつなぐ
+local SLIDE_STEP = 1.5
 local FOREGROUND = "#f6f6f7"
 local SECONDARY = "#a7a9b2"
 -- これより古い通知は，初めて見る ID でも新着として扱わない（読み込みの遅れや復元で溢れないように）
@@ -57,7 +61,17 @@ local advance
 local function schedule(state, seconds)
     cancel(state)
     if state.hovered then return end
-    after(state, seconds, function() advance(state, seconds) end)
+    after(state, seconds, function()
+        -- 文字を流し終えるまでは消さない。hold は描くときに決まる（sideContent）
+        local item = state.current
+        local rest = if item and item.hold and not item.extended then item.hold - seconds else 0
+        if rest > 0 then
+            item.extended = true
+            after(state, rest, function() advance(state, seconds) end)
+        else
+            advance(state, seconds)
+        end
+    end)
 end
 
 -- phase は opening（元の大きさで 1 度描く）→ open → closing（元の大きさへ縮む）→ nil
@@ -236,6 +250,38 @@ local function sideContent(ctx, item, cover, gap: number, height: number, availa
     -- 端数で枠を超えると置き場所を決められなくなるので，枠より少し内側で止める
     local limit = math.floor((available - gap) / 2) - 2 * pad - 2
     local wing = math.min(limit, math.ceil(math.max(icon + space + measure(item.title), measure(item.body)))) + 2 * pad
+    -- 収まらない方だけを流す。両方なら同じ時間で端に着く
+    local titleWidth, bodyWidth = wing - 2 * pad - icon - space, wing - 2 * pad
+    local titleOver = math.max(0, math.ceil(measure(item.title)) - titleWidth)
+    local bodyOver = math.max(0, math.ceil(measure(item.body)) - bodyWidth)
+    local state = ctx.state
+    local duration = math.min(SLIDE_LIMIT, math.max(titleOver, bodyOver) / SLIDE_SPEED)
+    local steps = math.max(1, math.ceil(duration / SLIDE_STEP))
+    local progress = if state.slide and state.slide.id == item.id then state.slide.step / steps else 0
+    if duration > 0 and state.phase == "open" and not item.hold then
+        item.hold = SLIDE_WAIT + duration + SLIDE_WAIT
+        local function slide(step: number, wait: number)
+            local timer, err = omniwm.after(wait, function()
+                -- state から取り出した表は同じ物でも == にならないので，ID で比べる
+                if not state.current or state.current.id ~= item.id then return end
+                state.slide = { id = item.id, step = step }
+                if step < steps then slide(step + 1, duration / steps) end
+            end)
+            if not timer then omniwm.log("notification-island could not schedule a slide: " .. tostring(err)) end
+        end
+        slide(1, SLIDE_WAIT)
+    end
+    local function text(value, color, width: number, over: number)
+        if over == 0 then
+            return look.text{ text = value, size = 13, weight = "semibold", color = color, lines = 1, maxWidth = width + 1 }
+        end
+        -- scroll の行は，はみ出した中身を切り取るために使う。dx は行の子には効かないので stack に入れる
+        return ui.row{ w = width, h = height, scroll = true,
+            ui.stack{ w = width + over, h = height,
+                look.text{ text = value, size = 13, weight = "semibold", color = color, align = "leading", appear = SOLID,
+                    dx = -over * progress,
+                    animate = { duration = duration / steps, curve = "linear" } } } }
+    end
     -- ノッチの陰から外へ滑り出し，消えるときは陰へ戻る
     local function motion(dx: number)
         return { opacity = 0, dx = dx, delay = 0.08, animate = { response = 0.38, bounce = 0.12 } },
@@ -252,14 +298,12 @@ local function sideContent(ctx, item, cover, gap: number, height: number, availa
                 color = item.icon.color or FOREGROUND }
                 else ui.icon{ app = item.icon.app or "", w = icon, h = icon, placeholder = "app.dashed" },
             ui.box{ w = space, h = 1 },
-            look.text{ text = item.title, size = 13, weight = "semibold", color = FOREGROUND, lines = 1,
-                maxWidth = wing - 2 * pad - icon - space + 1 },
+            text(item.title, FOREGROUND, titleWidth, titleOver),
             ui.box{ grow = 1, h = 1 } },
         ui.box{ w = gap, h = 1 },
         ui.row{ key = "right", w = wing, h = height, gap = 0, appear = rightIn, exit = rightOut,
             ui.box{ grow = 1, h = 1 },
-            look.text{ text = item.body, size = 13, weight = "semibold", color = item.icon.color or SECONDARY, lines = 1,
-                maxWidth = wing - 2 * pad + 1 },
+            text(item.body, item.icon.color or SECONDARY, bodyWidth, bodyOver),
             ui.box{ w = pad, h = 1 } } }
 end
 
