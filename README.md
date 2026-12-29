@@ -19,3 +19,7 @@
 `notification-island` は `island.root` に指定する．`provider.pl` を持つものは，初めて動くときと中身が変わったときに OmniWM の許可が要る．
 
 `lib/look` と `lib/calendar` は OmniWM 付属のものを使う．`look.compact` と `look.stacked` があれば狭い画面で二段に組み，無ければ 1 段で出す．
+
+## ライセンス
+
+GPL-2.0-only（OmniWM 付属のウィジェットと同じ）．全文は [LICENSE](LICENSE)．
