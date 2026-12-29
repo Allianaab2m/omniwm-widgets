@@ -13,6 +13,36 @@
 
 `+` の右はデータを取る役で，両方を並べる．
 
+## 動き
+
+映っている PR や予定などは見本です．
+
+### 中央の表示（`notification-island`）
+
+続けて届いたものは後ろに重なり，順に出る．
+
+![通知のカードが重なって順に出る](docs/island.gif)
+
+短いものは，ノッチの両脇へ伸びる形で出す（曲替わりと `battery-watch`）．収まらない文字は，消えるまでに端まで流れる．
+
+![曲名とバッテリー残量がノッチの両脇へ伸びて出る](docs/island-side.gif)
+
+### `next-event`
+
+![予定の 5 分前に中央へ知らせが出る](docs/next-event.gif)
+
+### `github`
+
+![PR と CI の一覧が開く](docs/github.gif)
+
+### `herdr`
+
+![agent の一覧が開く](docs/herdr.gif)
+
+### `ai-usage`
+
+![使用率とリセット時刻が開く](docs/ai-usage.gif)
+
 ## 使い方
 
 `widgets/*` と `lib/*` を `~/.config/omniwm/shell/` の同じ場所へリンクし，`shell.luau` の `trailing` に名前を足す．
